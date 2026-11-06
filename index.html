@@ -88,6 +88,7 @@ footer{margin-top:16px;font-size:.78rem;color:var(--ink2);text-align:center;line
       <div class="seg" role="group" aria-label="Vista"><button type="button" data-m="cli" class="sel">Clientes para el combo</button><button type="button" data-m="comb">Combos realizados</button></div>
       <select id="fVend" aria-label="Vendedor"><option value="">Todos los vendedores</option></select>
       <select id="fGr" aria-label="Producto"><option value="">180 y 220</option><option value="180">Solo 180 g</option><option value="220">Solo 220 g</option><option value="l5">Leche 5323</option><option value="n3">Natural 350</option></select>
+      <select id="fDia" aria-label="Día de visita"><option value="">Todos los días</option><option value="L">Lunes</option><option value="M">Martes</option><option value="X">Miércoles</option><option value="J">Jueves</option><option value="V">Viernes</option></select>
     </div>
   </div>
   <div class="card kpis" id="kpis"></div>
@@ -185,6 +186,8 @@ function dibujar(){
   const {yaCompro,C,comboCli,L5,N3,ULTC,ACT}=calcular();
   // producto elegido: 180 / 220 filtran los combos; Leche 5323 y Natural 350 ordenan por esa columna y en cada vendedor
   // muestran los clientes que la compraron desde el 21/10 (pedido de Bruno, 20/10/2026)
+  const fd=$('fDia').value, DCLI={}; for(const l of Object.values(CART.v)) for(const k of l) DCLI[String(k[0])]=k[5];
+  const okD=cli=>!fd || DCLI[String(cli)]===fd;   // filtro por dia de visita (pedido de Bruno, 06/11/2026)
   const fv=$('fVend').value, fsel=$('fGr').value, fg= fsel==='180'||fsel==='220'? fsel : '', fp= fsel==='l5'||fsel==='n3'? fsel : '', q='';
   const val=C.filter(c=>c.est==='ok');
   const n180=val.filter(c=>c.g==='180').length, n220=val.filter(c=>c.g==='220').length, nVal=val.length;
@@ -195,17 +198,17 @@ function dibujar(){
   // por vendedor
   const V=[];
   for(const [c,lista] of Object.entries(CART.v)){ const cv=+c; if(!EQUIPO.has(cv) || (fv && c!==fv)) continue;
-    const eleg=lista.filter(k=>!yaCompro.has(String(k[0])));
-    const cv180=val.filter(x=>x.v===cv && x.g==='180').length, cv220=val.filter(x=>x.v===cv && x.g==='220').length;
+    const eleg=lista.filter(k=>!yaCompro.has(String(k[0])) && okD(k[0]));
+    const cv180=val.filter(x=>x.v===cv && x.g==='180' && okD(x.cli)).length, cv220=val.filter(x=>x.v===cv && x.g==='220' && okD(x.cli)).length;
     const conCombo=eleg.filter(k=>[...['180','220']].some(g=>(!fg||fg===g) && comboCli.has(String(k[0])+'|'+g))).length;
-    V.push({c:cv, n:NOMV[cv]||('Vendedor '+cv), cart:lista.length, eleg, c180:cv180, c220:cv220, l5:L5.v[cv]||0, n3:N3.v[cv]||0, vend:C.filter(x=>x.v===cv && (!fg||x.g===fg)), cc:conCombo, p: eleg.length? conCombo/eleg.length : 0}); }
+    V.push({c:cv, n:NOMV[cv]||('Vendedor '+cv), cart:fd? lista.filter(k=>okD(k[0])).length : lista.length, eleg, c180:cv180, c220:cv220, l5:L5.v[cv]||0, n3:N3.v[cv]||0, vend:C.filter(x=>x.v===cv && (!fg||x.g===fg) && okD(x.cli)), cc:conCombo, p: eleg.length? conCombo/eleg.length : 0}); }
   const tEleg=V.reduce((a,v)=>a+v.eleg.length,0), tCart=V.reduce((a,v)=>a+v.cart,0);
   const sinB=C.filter(c=>c.est==='av'&&(!fv||String(c.v)===fv)).length;
   $('kpis').innerHTML=`<div class="kpi"><div class="l">Clientes para el combo</div><div class="v" style="color:var(--marca)">${fmtN(tEleg)}</div><div class="n">${tCart? fmtP(tEleg/tCart) : '—'} de ${fmtN(tCart)} clientes de la cartera no compraron 3570, 3571, 5323 ni 3670 en sep/oct</div></div>
     <div class="kpi"><div class="l">Clientes con combo</div><div class="v" style="color:var(--verde)">${fmtN(cliCombo)}</div><div class="n">${fmtN(nVal)} combos válidos (${fmtN(n180)} de 180 g y ${fmtN(n220)} de 220 g)</div></div>
     <div class="kpi"><div class="l">Combos vendidos</div><div class="v">${fmtN(Cf.length)}</div><div class="n">pedidos con 2 Vainilla + 2 Frutilla desde el 21/10 · ${fmtN(Cf.filter(c=>c.g==='180').length)} de 180 g y ${fmtN(Cf.filter(c=>c.g==='220').length)} de 220 g</div></div>
     <div class="kpi"><div class="l">Para revisar</div><div class="v" style="color:${sinB||C.some(c=>c.est==='no')?'var(--ambar)':'var(--ink)'}">${fmtN(C.filter(c=>c.est!=='ok'&&(!fv||String(c.v)===fv)).length)}</div><div class="n">${fmtN(sinB)} sin las 2 sin cargo · ${fmtN(C.filter(c=>c.est==='no'&&(!fv||String(c.v)===fv)).length)} de clientes que ya compraban</div></div>`;
-  if(modo==='comb') return dibujarCombos(C,fv,fg,q,L5,N3);
+  if(modo==='comb') return dibujarCombos(C.filter(c=>okD(c.cli)),fv,fg,q,L5,N3);
   $('th').hidden=false;
   const valK={n:v=>v.n, eleg:v=>v.eleg.length, cart:v=>v.cart, c180:v=>v.c180, c220:v=>v.c220, l5:v=>v.l5, n3:v=>v.n3, vend:v=>v.vend.length, p:v=>v.p};
   V.sort((a,b)=>{ const A=valK[sortK](a), B=valK[sortK](b); return (A>B?1:A<B?-1:0)*sortD || a.c-b.c; });
@@ -236,7 +239,7 @@ document.addEventListener('click',e=>{
   const th=e.target.closest('.th span[data-k]'); if(th){ const k=th.dataset.k; if(sortK===k) sortD=-sortD; else { sortK=k; sortD=k==='n'? 1 : -1; } dibujar(); }
 });
 document.addEventListener('keydown',e=>{ const vr=e.target.closest&&e.target.closest('.vrow'); if(vr&&(e.key==='Enter'||e.key===' ')){ e.preventDefault(); vr.click(); } });
-$('fVend').addEventListener('change',dibujar); $('fGr').addEventListener('change',()=>{ const f=$('fGr').value; if(f==='l5'||f==='n3'){ sortK=f; sortD=-1; } else if(sortK==='l5'||sortK==='n3'){ sortK='vend'; sortD=-1; } dibujar(); }); 
+$('fVend').addEventListener('change',dibujar); $('fDia').addEventListener('change',dibujar); $('fGr').addEventListener('change',()=>{ const f=$('fGr').value; if(f==='l5'||f==='n3'){ sortK=f; sortD=-1; } else if(sortK==='l5'||sortK==='n3'){ sortK='vend'; sortD=-1; } dibujar(); }); 
 
 (async function(){
   try{
