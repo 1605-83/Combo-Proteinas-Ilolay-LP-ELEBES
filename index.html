@@ -86,6 +86,7 @@ footer{margin-top:16px;font-size:.78rem;color:var(--ink2);text-align:center;line
     <div><h1>Combo Proteínas Ilolay <span class="vivo off" id="vivo" hidden><i aria-hidden="true"></i><span id="vivoTxt"></span></span></h1><div class="meta" id="meta">Cargando…</div></div>
     <div class="ctrl">
       <div class="seg" role="group" aria-label="Vista"><button type="button" data-m="cli" class="sel">Clientes para el combo</button><button type="button" data-m="comb">Combos realizados</button></div>
+      <select id="fMes" aria-label="Mes"></select>
       <select id="fVend" aria-label="Vendedor"><option value="">Todos los vendedores</option></select>
       <select id="fGr" aria-label="Producto"><option value="">180 y 220</option><option value="180">Solo 180 g</option><option value="220">Solo 220 g</option><option value="l5">Leche 5323</option><option value="n3">Natural 350</option></select>
       <select id="fDia" aria-label="Día de visita"><option value="">Todos los días</option><option value="L">Lunes</option><option value="M">Martes</option><option value="X">Miércoles</option><option value="J">Jueves</option><option value="V">Viernes</option></select>
@@ -101,7 +102,8 @@ footer{margin-top:16px;font-size:.78rem;color:var(--ink2);text-align:center;line
 <script>
 const B='https://1605-83.github.io/Reporte-Diario-Ventas/', RAW='https://raw.githubusercontent.com/1605-83/Reporte-Diario-Ventas/main/';
 // ---- Reglas del combo (pedido de Bruno, 20/10/2026) ----
-const VIG_D='2026-10-21', VIG_H='2026-10-31';                 // combos que se cuentan, por fecha de carga del pedido (desde el 21/10, pedido de Bruno 20/10/2026; la vigencia oficial arranca el 19/10)
+const VIG_D0='2026-10-21';
+let VIG_D='2026-10-21', VIG_H='2026-10-31';                 // combos que se cuentan (los cambia el selector de mes, pedido de Bruno 03/12/2026), por fecha de carga del pedido (desde el 21/10, pedido de Bruno 20/10/2026; la vigencia oficial arranca el 19/10)
 const EXCL_D='2026-09-01', EXCL_H='2026-10-20';               // quien compro 3570 / 3571 / 5323 / 3670 en este periodo no entra (5323 y 3670 agregados por Bruno, 20/10/2026)
 const EXCL_COD=new Set(['3570','3571','5323','3670']);   // yogur batido Proteína 180 Frutilla y Vainilla, leche larga vida Proteínas 1 L, yogur Natural PD x 350 g
 const COD_LECHE='5323', COD_NAT='3670';   // leche larga vida Proteínas 1 L y yogur Natural PD x 350 g (columnas, pedido de Bruno)
@@ -194,7 +196,8 @@ function dibujar(){
   const cliCombo=new Set(val.map(c=>c.cli)).size;
   const Cf=C.filter(c=>(!fv||String(c.v)===fv) && (!fg||c.g===fg));   // combos vendidos que se ven (todos los estados)
   const quedan=Math.max(0, Math.round((new Date(VIG_H+'T23:59')-new Date(HOY+'T00:00'))/864e5));
-  $('meta').textContent=`Vigencia 19/10 al 31/10/2026 · combos desde el 21/10 · ${HOY>VIG_H? 'terminada' : `quedan ${quedan} día${quedan===1?'':'s'}`} · ventas al ${vivoCorte||corteMes}`;
+  $('meta').textContent=`${$('fMes').selectedOptions[0]?.textContent||''} · combos del ${dmy(VIG_D).slice(0,5)} al ${dmy(VIG_H).slice(0,5)} · ${HOY>VIG_H? 'mes cerrado' : `quedan ${quedan} día${quedan===1?'':'s'}`} · ventas al ${vivoCorte||corteMes}`;
+  const dd=dmy(VIG_D).slice(0,5); document.querySelectorAll('.th span[title]').forEach(s=>s.title=s.title.replace(/desde el \d\d\/\d\d/,'desde el '+dd));
   // por vendedor
   const V=[];
   for(const [c,lista] of Object.entries(CART.v)){ const cv=+c; if(!EQUIPO.has(cv) || (fv && c!==fv)) continue;
@@ -206,7 +209,7 @@ function dibujar(){
   const sinB=C.filter(c=>c.est==='av'&&(!fv||String(c.v)===fv)).length;
   $('kpis').innerHTML=`<div class="kpi"><div class="l">Clientes para el combo</div><div class="v" style="color:var(--marca)">${fmtN(tEleg)}</div><div class="n">${tCart? fmtP(tEleg/tCart) : '—'} de ${fmtN(tCart)} clientes de la cartera no compraron 3570, 3571, 5323 ni 3670 en sep/oct</div></div>
     <div class="kpi"><div class="l">Clientes con combo</div><div class="v" style="color:var(--verde)">${fmtN(cliCombo)}</div><div class="n">${fmtN(nVal)} combos válidos (${fmtN(n180)} de 180 g y ${fmtN(n220)} de 220 g)</div></div>
-    <div class="kpi"><div class="l">Combos vendidos</div><div class="v">${fmtN(Cf.length)}</div><div class="n">pedidos con 2 Vainilla + 2 Frutilla desde el 21/10 · ${fmtN(Cf.filter(c=>c.g==='180').length)} de 180 g y ${fmtN(Cf.filter(c=>c.g==='220').length)} de 220 g</div></div>
+    <div class="kpi"><div class="l">Combos vendidos</div><div class="v">${fmtN(Cf.length)}</div><div class="n">pedidos con 2 Vainilla + 2 Frutilla desde el ${dd} · ${fmtN(Cf.filter(c=>c.g==='180').length)} de 180 g y ${fmtN(Cf.filter(c=>c.g==='220').length)} de 220 g</div></div>
     <div class="kpi"><div class="l">Para revisar</div><div class="v" style="color:${sinB||C.some(c=>c.est==='no')?'var(--ambar)':'var(--ink)'}">${fmtN(C.filter(c=>c.est!=='ok'&&(!fv||String(c.v)===fv)).length)}</div><div class="n">${fmtN(sinB)} sin las 2 sin cargo · ${fmtN(C.filter(c=>c.est==='no'&&(!fv||String(c.v)===fv)).length)} de clientes que ya compraban</div></div>`;
   if(modo==='comb') return dibujarCombos(C.filter(c=>okD(c.cli)),fv,fg,q,L5,N3);
   $('th').hidden=false;
@@ -222,7 +225,7 @@ function dibujar(){
     if(ab){ L.sort((a,b)=>(fp? b[fp]-a[fp] : 0) || (+(a.g180||a.g220))-(+(b.g180||b.g220)) || (ORD_DIA[a.dia]||9)-(ORD_DIA[b.dia]||9) || a.cod.localeCompare(b.cod,undefined,{numeric:true}));
       const est=ok=>ok? '<span class="tag t-ok">Con combo</span>' : '<span class="tag t-pe">Pendiente</span>';
       const vc=[...v.vend].sort((a,b)=>(a.est==='ok'?0:1)-(b.est==='ok'?0:1) || b.car.localeCompare(a.car));
-      h+=`<div class="det">${vc.length? `<h4>Clientes con combo <small>${vc.length}</small></h4><table class="tc"><thead><tr><th>Código</th><th>Razón social</th><th>Gramaje</th><th>Fecha de carga</th><th>Comprobante</th><th>Estado</th></tr></thead><tbody>${vc.map(x=>`<tr><td><b>${esc(x.cli)}</b></td><td>${esc(titulo(x.rs))}</td><td>${x.g} g</td><td>${dmy(x.car)}</td><td>${esc(x.nro)}</td><td><span class="tag ${EST[x.est][0]}">${EST[x.est][1]}</span></td></tr>`).join('')}</tbody></table>` : ''}<h4>Clientes que no compraron en sep/oct <small>${L.length}</small></h4><table><thead><tr><th>Código</th><th>Razón social</th><th>Día de visita</th>${fg!=='220'? '<th>Combo 180 g</th>' : ''}${fg!=='180'? '<th>Combo 220 g</th>' : ''}<th class="r">Leche 5323</th><th class="r">Natural 350</th><th title="Última compra de yogur Proteína 180 / 220, leche 5323 o Natural 350 hasta el 20/10">Última compra</th><th title="Compra de esos productos desde el 21/10 (la más reciente)">Compra actual</th></tr></thead><tbody>${L.map(k=>`<tr><td><b>${esc(k.cod)}</b></td><td>${esc(titulo(k.rs))}</td><td>${DIA[k.dia]||'—'}</td>${fg!=='220'? `<td>${est(k.g180)}</td>` : ''}${fg!=='180'? `<td>${est(k.g220)}</td>` : ''}<td class="r">${k.l5? fmtN(k.l5) : '—'}</td><td class="r">${k.n3? fmtN(k.n3) : '—'}</td><td>${k.ult? dmy(k.ult) : `<span style="color:var(--ink2)">Sin compras desde ${dmy(DESDE_DATOS)}</span>`}</td><td>${k.act? `<span class="tag t-ok">${dmy(k.act)}</span>` : '—'}</td></tr>`).join('')||(fp? `<tr><td colspan="9">Ningún cliente para el combo compró ${fp==='l5'? 'Leche 5323' : 'Natural 350'} desde el 21/10.</td></tr>` : '<tr><td colspan="9">Sin clientes.</td></tr>')}</tbody></table></div>`; }
+      h+=`<div class="det">${vc.length? `<h4>Clientes con combo <small>${vc.length}</small></h4><table class="tc"><thead><tr><th>Código</th><th>Razón social</th><th>Gramaje</th><th>Fecha de carga</th><th>Comprobante</th><th>Estado</th></tr></thead><tbody>${vc.map(x=>`<tr><td><b>${esc(x.cli)}</b></td><td>${esc(titulo(x.rs))}</td><td>${x.g} g</td><td>${dmy(x.car)}</td><td>${esc(x.nro)}</td><td><span class="tag ${EST[x.est][0]}">${EST[x.est][1]}</span></td></tr>`).join('')}</tbody></table>` : ''}<h4>Clientes que no compraron en sep/oct <small>${L.length}</small></h4><table><thead><tr><th>Código</th><th>Razón social</th><th>Día de visita</th>${fg!=='220'? '<th>Combo 180 g</th>' : ''}${fg!=='180'? '<th>Combo 220 g</th>' : ''}<th class="r">Leche 5323</th><th class="r">Natural 350</th><th title="Última compra de yogur Proteína 180 / 220, leche 5323 o Natural 350 hasta el 20/10">Última compra</th><th title="Compra de esos productos desde el ${dd} (la más reciente)">Compra actual</th></tr></thead><tbody>${L.map(k=>`<tr><td><b>${esc(k.cod)}</b></td><td>${esc(titulo(k.rs))}</td><td>${DIA[k.dia]||'—'}</td>${fg!=='220'? `<td>${est(k.g180)}</td>` : ''}${fg!=='180'? `<td>${est(k.g220)}</td>` : ''}<td class="r">${k.l5? fmtN(k.l5) : '—'}</td><td class="r">${k.n3? fmtN(k.n3) : '—'}</td><td>${k.ult? dmy(k.ult) : `<span style="color:var(--ink2)">Sin compras desde ${dmy(DESDE_DATOS)}</span>`}</td><td>${k.act? `<span class="tag t-ok">${dmy(k.act)}</span>` : '—'}</td></tr>`).join('')||(fp? `<tr><td colspan="9">Ningún cliente para el combo compró ${fp==='l5'? 'Leche 5323' : 'Natural 350'} desde el ${dd}.</td></tr>` : '<tr><td colspan="9">Sin clientes.</td></tr>')}</tbody></table></div>`; }
   }
   $('filas').innerHTML=h||'<div class="vacio">Sin resultados.</div>';
 }
@@ -231,7 +234,7 @@ function dibujarCombos(C,fv,fg,q,L5,N3){
   $('th').hidden=true;
   const L=filtrarC(C,fv,fg,q).sort((a,b)=>(a.est==='ok'?0:1)-(b.est==='ok'?0:1) || b.car.localeCompare(a.car) || a.v-b.v);
   $('filas').innerHTML= L.length? `<div class="tcomb"><table><thead><tr><th>Fecha de carga</th><th>Comprobante</th><th>Vendedor</th><th>Cliente</th><th>Gramaje</th><th class="r">Vainilla</th><th class="r">Frutilla</th><th class="r">Sin cargo</th><th class="r">Leche 5323</th><th class="r">Natural 350</th><th>Estado</th></tr></thead><tbody>${L.map(c=>`<tr><td>${dmy(c.car)}</td><td>${esc(c.nro)}</td><td><span class="cod">${c.v}</span>${esc(NOMV[c.v]||'')}</td><td><b>${esc(c.cli)}</b> ${esc(titulo(c.rs))}</td><td>${c.g} g</td><td class="r">${fmtN(c.uv)}</td><td class="r">${fmtN(c.uf)}</td><td class="r">${c.sc.toLocaleString('es-AR',{maximumFractionDigits:1})}</td><td class="r">${L5.venta[c.venta]? fmtN(L5.venta[c.venta]) : '—'}</td><td class="r">${N3.venta[c.venta]? fmtN(N3.venta[c.venta]) : '—'}</td><td><span class="tag ${EST[c.est][0]}">${EST[c.est][1]}</span></td></tr>`).join('')}</tbody></table></div>`
-    : '<div class="vacio">Todavía no hay pedidos con 2 Vainilla + 2 Frutilla del mismo gramaje desde el 21/10.</div>';
+    : `<div class="vacio">Todavía no hay pedidos con 2 Vainilla + 2 Frutilla del mismo gramaje desde el ${dmy(VIG_D).slice(0,5)}.</div>`;
 }
 document.addEventListener('click',e=>{
   const s=e.target.closest('.seg button'); if(s){ modo=s.dataset.m; document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('sel',b===s)); dibujar(); return; }
@@ -257,7 +260,15 @@ $('fVend').addEventListener('change',dibujar); $('fDia').addEventListener('chang
     const arch=((await (await fetch(B+'archivos.json?t='+Date.now(),{cache:'no-store'})).json()).archivos||[]);
     const ult={}; for(const p of arch){ const mm=p.match(/ventas-(\d{4}-\d{2})-/); if(mm && (!ult[mm[1]]||p>ult[mm[1]])) ult[mm[1]]=p; }
     // tambien agosto (la base tiene ventas desde el 1/8) para la fecha de la ultima compra
-    const meses=Object.keys(ult).filter(ym=>ym>='2026-08' && ym<=VIG_H.slice(0,7)).sort();
+    const meses=Object.keys(ult).filter(ym=>ym>='2026-08').sort();
+    // selector de meses (pedido de Bruno, 03/12/2026): octubre cuenta desde el 21/10; cada mes siguiente, del 1 al ultimo dia; o todos juntos
+    const MN=['','Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+    const finM=ym=>{ const [y,m]=ym.split('-').map(Number); return new Date(Date.UTC(y,m,0)).toISOString().slice(0,10); };
+    const msel=[...new Set([...meses, HOY.slice(0,7)])].filter(ym=>ym>=VIG_D0.slice(0,7) && ym<=HOY.slice(0,7)).sort().reverse();
+    $('fMes').innerHTML=msel.map(ym=>`<option value="${ym}">${MN[+ym.slice(5)]} ${ym.slice(0,4)}</option>`).join('')+`<option value="todos">Todos los meses (desde el ${dmy(VIG_D0).slice(0,5)})</option>`;
+    const ponerMes=v=>{ if(v==='todos'){ VIG_D=VIG_D0; VIG_H=finM(HOY.slice(0,7)); } else { VIG_D= v===VIG_D0.slice(0,7)? VIG_D0 : v+'-01'; VIG_H=finM(v); } };
+    ponerMes($('fMes').value=HOY.slice(0,7));
+    $('fMes').addEventListener('change',()=>{ ponerMes($('fMes').value); dibujar(); });
     DESDE_DATOS= meses.length? meses[0]+'-01' : EXCL_D;
     $('meta').textContent='Bajando ventas…';
     const txts=await Promise.all(meses.map(async ym=>{ const r=await fetch(RAW+ult[ym].split('/').map(encodeURIComponent).join('/'),{cache:'no-store'}); return r.ok? new TextDecoder('windows-1252').decode(await r.arrayBuffer()) : ''; }));
